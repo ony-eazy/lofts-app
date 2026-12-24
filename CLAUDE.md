@@ -1,42 +1,52 @@
 # Lofts Resident App
 
 ## What this is
-A web app for residents of University Lofts at Georgia State University. It answers common housing questions and collects residents' ideas. Built by Daniel Onyia, an RA at the Lofts.
+A web app for residents of University Lofts at Georgia State University. It answers housing questions in residents' own words, shows events that staff post, and collects residents' ideas. Built by Daniel Onyia, an RA at the Lofts.
 
 Goal: a working demo by January 4, 2027. Later goal: GSU officially adopts it. It isn't an official GSU app yet, so don't describe it as one.
 
 ## How to work with me
-- Explain the code before giving it.
-- Let me try each part myself first. Give hints, then help where I'm stuck.
+- Explain each code block first, then give it. I copy and paste it myself.
+- Never edit, create or delete my code or project files, or install anything, without asking first and getting a yes.
 - Keep explanations short and plain.
 
 ## Stack
 - Python and Flask
 - HTML, CSS, JavaScript
 - SQLite
-- Claude API, added last
+- Claude API (model not chosen yet: Opus 5.5 or Haiku 5.5)
 
 ## Pages for the first version
-1. **Ask:** residents type a question and get an answer from the list
-2. **Ideas:** a form that saves an idea to SQLite
-3. **Admin:** password-protected page to read the ideas
+1. **Home:** short intro, links to the other pages, next few events
+2. **Ask:** residents ask in their own words; Claude answers only from the CSV. Keyword search is the backup if Claude is down.
+3. **Events:** upcoming events posted by admins, with flyers
+4. **Ideas:** a form that saves an idea to SQLite
+5. **Admin:** one shared password. Read and delete ideas; post and delete events with a flyer (image or PDF).
 
-## Build order
-1. Flask home page that says "Hello Lofts"
-2. Idea form, saved to SQLite
-3. Q&A with a simple search over the CSV
-4. Admin page
-5. Styling and testing
-6. Claude API, so residents can ask in their own words
-7. Hosting (not decided yet)
+## Build plan
+- Tue Dec 22: fix the keyword search bug, build the Ask page
+- Wed Dec 23: Claude API (key in `.env`, spending limit set)
+- Thu-Fri Dec 24-25: off
+- Sat Dec 26: emergency and roommate handling, shared header/footer, real home page
+- Sun Dec 27: admin login
+- Mon Dec 28: admin page: ideas list, post and delete events with flyers
+- Tue Dec 29: Events page, idea fixes (no duplicate on refresh, no empty ideas)
+- Wed Dec 30: styling, phone layout
+- Thu Dec 31: test list of about 20 questions, including emergency and roommate ones
+- Fri Jan 1: off
+- Sat Jan 2: 2-3 residents try it, then fix problems
+- Sun Jan 3: spare day
+- Mon Jan 4: demo
+- Later: hosting (not decided yet; the host must keep the database and uploaded flyers between restarts)
 
 ## Data: lofts_questions.csv
-64 rows. Columns: `id, category, question, answer, source, status`
+99 rows. Columns: `id, category, question, answer, source, status`
 
-Status values:
-- `RA reviewed` (23): ready to show
-- `Needs check` (40): Daniel still has to read these
-- `Ask supervisor` (1): #52, underage daytime visits. The answer differs from page 3 of the housing guide, so it's waiting on the RLC.
+All 99 rows are `RA reviewed`. Daniel will say if any answer needs to change.
+- #1-64: from the Community Living Guide and RAs (confirmed December 22, 2026, including #52, underage daytime visits).
+- #65-99: added December 23, 2026. Some come from public GSU websites (researched by Claude, approved by Daniel), the rest from Daniel. The `source` column names the GSU page, for example "GSU Housing website: What to Pack".
+- #21: the device limit is 10 (GSU's Internet Services page). Daniel chose 10 over the 15 in the guide, to be safe.
+- New answers from the web must be approved by Daniel before they're added. The app itself doesn't search the web.
 
 ## Rules
 - Only show rows marked `RA reviewed`.
@@ -44,7 +54,8 @@ Status values:
 - For a fire, medical emergency or safety issue, send them to GSU Police at (404) 413-3333. Don't give firefighting or medical steps.
 - Roommate conflicts go to a person (RA, RLC or AHD). The app doesn't try to solve them.
 - Keep fees, limits and deadlines exactly as written in the CSV.
-- Once Claude is added, it answers only from the reviewed rows and follows these same rules.
+- Claude answers only from the reviewed rows and follows these same rules.
+- Flyers: only images (PNG, JPG) and PDFs, with a size limit, checked when uploaded.
 - Don't store private resident info. Tell residents not to put any in the idea form.
 - Keep the API key and admin password in environment variables, never in the code or on GitHub. Set a low API spending limit.
 
@@ -56,5 +67,9 @@ Status values:
 ## Not in the first version
 GSU login, maintenance requests, notifications, a mobile app.
 
-## Where things stand (December 20, 2026)
-The question list is done except for the checks above. No code has been written yet. Next step: build order #1.
+## Where things stand (December 23, 2026)
+Done: home page placeholder, idea form saved to SQLite, CSV loading, keyword search fixed, Ask page, Claude answers (keyword search as backup), comments in the code, 99 reviewed questions.
+
+Known limit: keyword search only matches words in the question, not the answer (for example "where is the thermostat" finds nothing). Claude matches by meaning.
+
+Next step (Sat Dec 26): emergency and roommate handling, shared header/footer, real home page.

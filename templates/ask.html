@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {# Lets the page display all characters and fit phone screens #}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ask a question</title>
+</head>
+<body>
+    <h1>Ask a question</h1>
+    <p>Ask about guests, keys, mail, laundry, parking and more.</p>
+
+    {# The form sends the question to the /ask route with POST #}
+    <form action="/ask" method="post">
+        {# for="question" links the label to the box with id="question" #}
+        <label for="question">Your question:</label><br>
+        {# name="question" is what app.py reads with request.form.get('question').
+           maxlength stops very long questions; required blocks empty ones.
+           {{ question }} puts the resident's question back in the box after they ask. #}
+        <textarea id="question" name="question" rows="3" cols="50" maxlength="500" required>{{ question }}</textarea><br>
+        <input type="submit" value="Ask">
+    </form>
+
+    {# Only show a result after someone has asked (searched is set in app.py) #}
+    {% if searched %}
+        {% if answer %}
+            {# An answer was found: show it #}
+            <h2>Answer</h2>
+            <p>{{ answer['answer'] }}</p>
+
+            {# List the CSV questions the answer came from, so residents can check it #}
+            <p><small>Based on:</small></p>
+            <ul>
+                {% for source in answer['sources'] %}
+                <li><small>{{ source['question'] }} ({{ source['source'] }})</small></li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            {# No answer: never guess, send them to a person.
+               tel: links let residents tap to call on a phone. #}
+            <h2>We don't have an answer for that yet</h2>
+            <p>Please contact the RA on duty at <a href="tel:4048492707">(404) 849-2707</a>
+               or the front desk at <a href="tel:4044132160">(404) 413-2160</a>.</p>
+        {% endif %}
+    {% endif %}
+</body>
+</html>
