@@ -1,0 +1,23 @@
+{# Use the shared frame (header, footer, <head>) from base.html #}
+{% extends "base.html" %}
+
+{# Text for the browser tab #}
+{% block title %}Home{% endblock %}
+
+{% block content %}
+    <h1>Welcome, Lofties!</h1>
+    <p>Get quick answers to your housing questions, see what's happening in the building,
+       and share your ideas to make the Lofts better.</p>
+
+    {# Links to the main pages. url_for builds each link from its function name in app.py. #}
+    <h2>What do you need?</h2>
+    <ul>
+        <li><a href="{{ url_for('ask') }}">Ask a question</a>: guests, keys, mail, laundry, parking and more</li>
+        <li><a href="{{ url_for('ideas') }}">Share an idea</a> for events or improvements</li>
+    </ul>
+
+    {# Events come later (Monday): admins will post them and they'll show here.
+       For now this always shows the "no events" message. #}
+    <h2>Upcoming events</h2>
+    <p>No events yet. Check back soon!</p>
+{% endblock %}

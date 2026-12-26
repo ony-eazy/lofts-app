@@ -196,12 +196,51 @@ def get_answer(user_question):
     return None
 
 
+# --- Safety checks ---
+# These run on every question BEFORE Claude or the keyword search,
+# so the right help shows even if Claude is down.
+
+# Single words that may mean a fire, medical or safety emergency.
+# get_words() removes short words and stop words, so these all have 3+ letters.
+EMERGENCY_WORDS = {
+    'fire', 'flames', 'burning', 'emergency', 'bleeding', 'blood',
+    'unconscious', 'overdose', 'overdosed', 'seizure', 'hurt', 'injured',
+    'attacked', 'assault', 'assaulted', 'weapon', 'gun', 'knife',
+    'threatening', 'threatened', 'unsafe', 'danger', 'suicide', 'suicidal',
+}
+
+# Phrases are checked inside the whole question, because they're more than one word.
+# "smoke" alone isn't here, because residents often ask about smoking rules.
+EMERGENCY_PHRASES = [
+    "can't breathe", 'cant breathe', 'smell smoke', 'see smoke', 'smoke coming',
+    # 'smoke in' also catches "can I smoke in my room". That's OK: the answer still shows below the box.
+    'smoke in',
+    'smell gas', 'gas leak', 'kill myself', 'hurt myself', 'end my life',
+]
+
+# Words that mean the question is about a roommate or suitemate
+ROOMMATE_WORDS = {'roommate', 'roommates', 'roomie', 'suitemate', 'suitemates'}
+
+
+# Looks at a question and returns 'emergency', 'roommate' or None.
+# Emergency is checked first, so it wins if a question has both.
+def check_alert(question):
+    text = question.lower()
+    words = get_words(question)
+    # & finds words that are in both sets; any phrase found anywhere also counts
+    if words & EMERGENCY_WORDS or any(phrase in text for phrase in EMERGENCY_PHRASES):
+        return 'emergency'
+    if words & ROOMMATE_WORDS:
+        return 'roommate'
+    return None
+
 # --- Pages (routes) ---
 
 # Home page: http://127.0.0.1:5001/
 @app.route('/')
-def hello():
-    return 'Hello, Lofties!'
+def home():
+    # Show the home page template (templates/index.html)
+    return render_template('index.html')
 
 
 # Ideas page: shows the form (GET) and saves a submitted idea (POST)
@@ -215,7 +254,8 @@ def ideas():
         conn.execute('INSERT INTO ideas (text) VALUES (?)', (idea,))
         conn.commit()
         conn.close()
-        return 'Thanks! Your idea was sent.'
+        # Show the Ideas page again, with a thank-you message (sent=True)
+        return render_template('ideas.html', sent=True)
     # GET: just show the form
     return render_template('ideas.html')
 
@@ -226,15 +266,19 @@ def ask():
     question = ''      # keeps the question in the box after asking
     answer = None      # the answer, or None if there isn't one
     searched = False   # True only after someone actually asks
+    alert = None       # 'emergency', 'roommate' or None
     if request.method == 'POST':
         # .get(..., '') gives an empty string instead of crashing if the field is missing
         question = request.form.get('question', '').strip()
         if question:
             # [:500] cuts very long questions to keep API costs down
-            answer = get_answer(question[:500])
+            question = question[:500]
+            # Safety check first: this works even if Claude is down
+            alert = check_alert(question)
+            answer = get_answer(question)
             searched = True
     # Send the values to ask.html to display
-    return render_template('ask.html', question=question, answer=answer, searched=searched)
+    return render_template('ask.html', question=question, answer=answer,searched=searched, alert=alert)
 
 
 # Runs the app when you type "python app.py".

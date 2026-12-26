@@ -1,24 +1,26 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    {# Lets the page display all characters and fit phone screens #}
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Ideas</title>
-</head>
-<body>
-  <h1>Share an idea for the Lofties</h1>
-  {# Rule: the app doesn't store private info, so residents are told not to include any #}
-  <p>Please don't include your name, room number or other personal information.</p>
+{# Use the shared frame (header, footer, <head>) from base.html #}
+{% extends "base.html" %}
 
-  {# The form sends the idea to the /ideas route with POST #}
-  <form action="/ideas" method="post">
-    {# for="idea" links the label to the box with id="idea" #}
-    <label for="idea">Your Idea:</label><br>
-    {# name="idea" is what app.py reads with request.form['idea'].
-       required stops the form from being sent empty. #}
-    <textarea id="idea" name="idea" rows="4" cols="50" required></textarea><br>
-    <input type="submit" value="Submit">
-  </form>
-</body>
-</html>
+{# Text for the browser tab #}
+{% block title %}Ideas{% endblock %}
+
+{# Everything below goes into the {% block content %} spot in base.html #}
+{% block content %}
+    <h1>Share an idea for the Lofties</h1>
+        {# sent=True only comes from app.py right after an idea is saved #}
+    {% if sent %}
+        <p><strong>Thanks! Your idea was sent.</strong></p>
+    {% endif %}
+    {# Rule: the app doesn't store private info, so residents are told not to include any #}
+    <p>Please don't include your name, room number or other personal information.</p>
+
+    {# The form sends the idea to the /ideas route with POST #}
+    <form action="/ideas" method="post">
+        {# for="idea" links the label to the box with id="idea" #}
+        <label for="idea">Your idea:</label><br>
+        {# name="idea" is what app.py reads with request.form['idea'].
+           required stops the form from being sent empty. #}
+        <textarea id="idea" name="idea" rows="4" cols="50" required></textarea><br>
+        <input type="submit" value="Submit">
+    </form>
+{% endblock %}

@@ -1,12 +1,11 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    {# Lets the page display all characters and fit phone screens #}
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Ask a question</title>
-</head>
-<body>
+{# Use the shared frame (header, footer, <head>) from base.html #}
+{% extends "base.html" %}
+
+{# Text for the browser tab #}
+{% block title %}Ask a question{% endblock %}
+
+{# Everything below goes into the {% block content %} spot in base.html #}
+{% block content %}
     <h1>Ask a question</h1>
     <p>Ask about guests, keys, mail, laundry, parking and more.</p>
 
@@ -23,6 +22,22 @@
 
     {# Only show a result after someone has asked (searched is set in app.py) #}
     {% if searched %}
+            {# Safety boxes come first, above the answer. alert is set by check_alert() in app.py. #}
+        {% if alert == 'emergency' %}
+            {# Rule: send emergencies to GSU Police. Don't give firefighting or medical steps. #}
+            <div role="alert" style="border: 3px solid #c00; padding: 10px; margin: 10px 0;">
+                <strong>If this is an emergency, call GSU Police now:
+                <a href="tel:4044133333">(404) 413-3333</a></strong>
+                <p>If you're thinking about hurting yourself, you can also call the GSU Counseling Center
+                   any time at <a href="tel:4044131640">(404) 413-1640</a>.</p>
+            </div>
+        {% elif alert == 'roommate' %}
+            {# Rule: roommate conflicts go to a person. The app doesn't try to solve them. #}
+            <div style="border: 2px solid #036; padding: 10px; margin: 10px 0;">
+                <strong>Having trouble with a roommate?</strong> Talk to your RA, or the RLC or AHD
+                can help. RA on duty: <a href="tel:4048492707">(404) 849-2707</a>.
+            </div>
+        {% endif %}
         {% if answer %}
             {# An answer was found: show it #}
             <h2>Answer</h2>
@@ -43,5 +58,4 @@
                or the front desk at <a href="tel:4044132160">(404) 413-2160</a>.</p>
         {% endif %}
     {% endif %}
-</body>
-</html>
+{% endblock %}
