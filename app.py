@@ -5,6 +5,7 @@
 # ============================================================
 
 # --- Imports: tools this file uses ---
+import hmac       # compares passwords safely (no timing clues for attackers)
 import csv        # reads the questions spreadsheet (lofts_questions.csv)
 import json       # turns Claude's JSON reply into a Python dictionary
 import os         # reads settings like the API key from the environment
@@ -12,7 +13,7 @@ import sqlite3    # saves and reads ideas in the ideas.db database file
 
 import anthropic                    # the official package for talking to Claude
 from dotenv import load_dotenv      # loads the settings in .env into the environment
-from flask import Flask, render_template, request
+from flask import Flask, redirect, render_template, request, session, url_for
 
 # Read the .env file (API key, model name) so os.environ.get() can find them.
 # This keeps the secret key out of the code and off GitHub.
@@ -23,6 +24,13 @@ load_dotenv()
 # so it can find the templates folder next to it.
 app = Flask(__name__)
 
+# Signs the login cookie so nobody can fake being logged in.
+# It comes from .env, never from the code.
+app.secret_key = os.environ.get('SECRET_KEY')
+
+# Only send the login cookie with requests from this site, so another website
+# can't trick a logged-in admin's browser into deleting things
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 
 # --- Database setup ---
 # Creates the "ideas" table the first time the app runs.
@@ -280,6 +288,70 @@ def ask():
     # Send the values to ask.html to display
     return render_template('ask.html', question=question, answer=answer,searched=searched, alert=alert)
 
+# --- Admin (staff only) ---
+
+# True only if this browser logged in with the admin password
+def is_admin():
+    return session.get('admin') is True
+
+
+# Admin login page: shows the password form (GET) and checks it (POST)
+@app.route('/admin/login', methods=['GET', 'POST'])
+def admin_login():
+    error = None   # message shown if login fails
+    if request.method == 'POST':
+        typed = request.form.get('password', '')
+        real = os.environ.get('ADMIN_PASSWORD', '')
+        if not real or not app.secret_key:
+            # Safety: if .env isn't set up, refuse instead of letting anyone in
+            error = 'Admin login is not set up yet.'
+        elif hmac.compare_digest(typed.encode(), real.encode()):
+            # Right password: clear any old data, then remember this browser as admin
+            session.clear()
+            session['admin'] = True
+            return redirect(url_for('admin'))
+        else:
+            error = 'Wrong password.'
+    return render_template('admin_login.html', error=error)
+
+
+# Admin page: only for logged-in staff. Shows all ideas, newest first.
+@app.route('/admin')
+def admin():
+    if not is_admin():
+        # Not logged in: send them to the login page
+        return redirect(url_for('admin_login'))
+    conn = sqlite3.connect('ideas.db')
+    # Lets the template use idea['text'] instead of idea[1]
+    conn.row_factory = sqlite3.Row
+    ideas_list = conn.execute(
+        'SELECT id, text, created_at FROM ideas ORDER BY created_at DESC, id DESC'
+    ).fetchall()
+    conn.close()
+    return render_template('admin.html', ideas=ideas_list)
+
+
+# Delete one idea. POST only, and only for logged-in staff.
+# <int:idea_id> means the address must contain a number, e.g. /admin/ideas/5/delete
+@app.route('/admin/ideas/<int:idea_id>/delete', methods=['POST'])
+def delete_idea(idea_id):
+    if not is_admin():
+        return redirect(url_for('admin_login'))
+    conn = sqlite3.connect('ideas.db')
+    # The ? is filled in safely with the idea's number
+    conn.execute('DELETE FROM ideas WHERE id = ?', (idea_id,))
+    conn.commit()
+    conn.close()
+    # Go back to the admin page, which now shows the updated list
+    return redirect(url_for('admin'))
+
+
+# Log out: forget the login, then go back to the home page.
+# POST only, so a link on another site can't log you out.
+@app.route('/admin/logout', methods=['POST'])
+def admin_logout():
+    session.clear()
+    return redirect(url_for('home'))
 
 # Runs the app when you type "python app.py".
 # debug=True reloads on save and shows clear errors. Turn it off when hosted.

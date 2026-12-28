@@ -1,0 +1,21 @@
+{# Use the shared frame (header, footer, <head>) from base.html #}
+{% extends "base.html" %}
+
+{% block title %}Admin login{% endblock %}
+
+{% block content %}
+    <h1>Staff login</h1>
+
+    {# error is set in app.py when the password is wrong or not set up #}
+    {% if error %}
+        <p style="color: #c00;"><strong>{{ error }}</strong></p>
+    {% endif %}
+
+    {# The form sends the password to /admin/login with POST, so it never shows in the address bar #}
+    <form action="{{ url_for('admin_login') }}" method="post">
+        <label for="password">Password:</label><br>
+        {# type="password" hides the characters as they're typed #}
+        <input type="password" id="password" name="password" required><br>
+        <input type="submit" value="Log in">
+    </form>
+{% endblock %}
