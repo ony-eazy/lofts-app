@@ -15,6 +15,7 @@
             {# url_for('home') builds the link from the Python function name (def home) #}
             <a href="{{ url_for('home') }}">Home</a> |
             <a href="{{ url_for('ask') }}">Ask</a> |
+            <a href="{{ url_for('events') }}">Events</a> |
             <a href="{{ url_for('ideas') }}">Ideas</a>
         </nav>
         <hr>
@@ -34,6 +35,8 @@
             RA on duty: <a href="tel:4048492707">(404) 849-2707</a><br>
             Front desk: <a href="tel:4044132160">(404) 413-2160</a>
         </p>
+                {# Small link for staff; the admin page still needs the password #}
+        <p><small><a href="{{ url_for('admin') }}">Staff login</a></small></p>
         {# Rule: the app is not an official GSU app yet, so say so #}
         <p><small>Built by a Lofts RA. Not an official Georgia State University app.</small></p>
     </footer>

@@ -1,0 +1,41 @@
+{# Use the shared frame (header, footer, <head>) from base.html #}
+{% extends "base.html" %}
+
+{% block title %}Events{% endblock %}
+
+{% block content %}
+    <h1>Upcoming events</h1>
+
+    {# events comes from events() in app.py: all events from today on #}
+    {% if events %}
+        {% for event in events %}
+        <article>
+            <h2>{{ event['title'] }}</h2>
+            <p>
+                {{ event['event_date'] }}
+                {# Time and place are optional, so only show them if filled in #}
+                {% if event['event_time'] %} at {{ event['event_time'] }}{% endif %}
+                {% if event['location'] %}<br>Place: {{ event['location'] }}{% endif %}
+            </p>
+
+            {% if event['description'] %}
+                <p>{{ event['description'] }}</p>
+            {% endif %}
+
+            {% if event['flyer'] %}
+                {% if event['flyer'].endswith('.pdf') %}
+                    {# PDFs can't show as an image, so link to them (opens in a new tab) #}
+                    <p><a href="{{ url_for('flyer_file', filename=event['flyer']) }}" target="_blank">View flyer (PDF)</a></p>
+                {% else %}
+                    {# Images show right on the page. max-width keeps them inside phone screens. #}
+                    <img src="{{ url_for('flyer_file', filename=event['flyer']) }}"
+                         alt="Flyer for {{ event['title'] }}" style="max-width: 100%;">
+                {% endif %}
+            {% endif %}
+            <hr>
+        </article>
+        {% endfor %}
+    {% else %}
+        <p>No upcoming events right now. Check back soon!</p>
+    {% endif %}
+{% endblock %}

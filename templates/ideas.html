@@ -7,9 +7,13 @@
 {# Everything below goes into the {% block content %} spot in base.html #}
 {% block content %}
     <h1>Share an idea for the Lofties</h1>
-        {# sent=True only comes from app.py right after an idea is saved #}
+    {# sent is True when the address ends in ?sent=1 (right after an idea is saved) #}
     {% if sent %}
         <p><strong>Thanks! Your idea was sent.</strong></p>
+    {% endif %}
+        {# error is set in app.py when the idea was only spaces #}
+    {% if error %}
+        <p style="color: #c00;"><strong>{{ error }}</strong></p>
     {% endif %}
     {# Rule: the app doesn't store private info, so residents are told not to include any #}
     <p>Please don't include your name, room number or other personal information.</p>
@@ -20,7 +24,7 @@
         <label for="idea">Your idea:</label><br>
         {# name="idea" is what app.py reads with request.form['idea'].
            required stops the form from being sent empty. #}
-        <textarea id="idea" name="idea" rows="4" cols="50" required></textarea><br>
+        <textarea id="idea" name="idea" rows="4" cols="50" maxlength="1000" required></textarea><br>
         <input type="submit" value="Submit">
     </form>
 {% endblock %}

@@ -19,6 +19,13 @@ Goal: a working demo by January 4, 2027. Later goal: GSU officially adopts it. I
 ## Pages for the first version
 1. **Home:** short intro, links to the other pages, next few events
 2. **Ask:** residents ask in their own words; Claude answers only from the CSV. Keyword search is the backup if Claude is down.
+   - **Chat box** (decided December 28, 2026): the assistant is called **RA Buddy**. Residents can rename it (up to 20 characters). The name is kept only in their own browser (`localStorage`), never on the server.
+   - A greeting shows when the page opens. It's written into the page, so it's free and instant. It says plainly that RA Buddy is a chat assistant made by an RA, even after a rename.
+   - Tone: warm, casual and short, like a friendly upperclassman RA, and empathetic when something's stressful. It answers small talk ("hi", "thanks") naturally, with no housing facts. "I don't know" replies are friendly and give the RA on duty and front desk numbers.
+   - It never claims to be a real person or a real RA.
+   - Each question is answered on its own, with no memory of earlier messages. Memory could come after the demo.
+   - Emergency and roommate alerts show as special bubbles. Friendliness changes how it says things, never what it says: all the rules below still apply.
+   - Build it plain first, then style it with the rest of the app.
 3. **Events:** upcoming events posted by admins, with flyers
 4. **Ideas:** a form that saves an idea to SQLite
 5. **Admin:** one shared password. Read and delete ideas; post and delete events with a flyer (image or PDF).
@@ -30,7 +37,7 @@ Goal: a working demo by January 4, 2027. Later goal: GSU officially adopts it. I
 - Sat Dec 26: emergency and roommate handling, shared header/footer, real home page
 - Sun Dec 27: admin login
 - Mon Dec 28: admin page: ideas list, post and delete events with flyers
-- Tue Dec 29: Events page, idea fixes (no duplicate on refresh, no empty ideas)
+- Tue Dec 29: Events page, idea fixes (no duplicate on refresh, no empty ideas), RA Buddy chat box
 - Wed Dec 30: styling, phone layout
 - Thu Dec 31: test list of about 20 questions, including emergency and roommate ones
 - Fri Jan 1: off

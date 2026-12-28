@@ -11,8 +11,77 @@
         <input type="submit" value="Log out">
     </form>
 
+    {# error is set by render_admin() in app.py when something is wrong #}
+    {% if error %}
+        <p style="color: #c00;"><strong>{{ error }}</strong></p>
+    {% endif %}
+
+    {# ---------- Post an event ---------- #}
+    <h2>Post an event</h2>
+    {# enctype="multipart/form-data" is required for sending files #}
+    <form action="{{ url_for('add_event') }}" method="post" enctype="multipart/form-data">
+        <label for="title">Title:</label><br>
+        <input type="text" id="title" name="title" maxlength="100" required><br>
+
+        {# type="date" and type="time" show a date and time picker #}
+        <label for="event_date">Date:</label><br>
+        <input type="date" id="event_date" name="event_date" required><br>
+
+        <label for="event_time">Time (optional):</label><br>
+        <input type="time" id="event_time" name="event_time"><br>
+
+        <label for="location">Place (optional):</label><br>
+        <input type="text" id="location" name="location" maxlength="100"><br>
+
+        <label for="description">Description (optional):</label><br>
+        <textarea id="description" name="description" rows="3" cols="50" maxlength="1000"></textarea><br>
+
+        {# accept only filters the file picker; app.py does the real check #}
+        <label for="flyer">Flyer (optional, PNG, JPG or PDF, up to 5 MB):</label><br>
+        <input type="file" id="flyer" name="flyer" accept=".png,.jpg,.jpeg,.pdf"><br><br>
+
+        <input type="submit" value="Post event">
+    </form>
+
+    {# ---------- Events ---------- #}
+    <h2>Events ({{ events|length }})</h2>
+    {% if events %}
+        <table border="1" cellpadding="6">
+            <tr>
+                <th>Date</th>
+                <th>Time</th>
+                <th>Title</th>
+                <th>Place</th>
+                <th>Flyer</th>
+                <th></th>
+            </tr>
+            {% for event in events %}
+            <tr>
+                <td>{{ event['event_date'] }}</td>
+                <td>{{ event['event_time'] }}</td>
+                <td>{{ event['title'] }}</td>
+                <td>{{ event['location'] }}</td>
+                <td>
+                    {# Link to the flyer if there is one; target="_blank" opens a new tab #}
+                    {% if event['flyer'] %}
+                        <a href="{{ url_for('flyer_file', filename=event['flyer']) }}" target="_blank">View</a>
+                    {% endif %}
+                </td>
+                <td>
+                    <form action="{{ url_for('delete_event', event_id=event['id']) }}" method="post"
+                          onsubmit="return confirm('Delete this event and its flyer?');">
+                        <input type="submit" value="Delete">
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+    {% else %}
+        <p>No events yet.</p>
+    {% endif %}
+
     {# ---------- Ideas from residents ---------- #}
-    {# ideas comes from admin() in app.py; |length counts them #}
+    {# ideas comes from render_admin() in app.py; |length counts them #}
     <h2>Ideas ({{ ideas|length }})</h2>
 
     {% if ideas %}
@@ -31,7 +100,7 @@
                     {# Each Delete button posts to that idea's own delete address.
                        confirm() asks "are you sure?" first; Cancel stops the form. #}
                     <form action="{{ url_for('delete_idea', idea_id=idea['id']) }}" method="post"
-                          onsubmit="return confirm('Are you sure you want to delete this idea?');">
+                          onsubmit="return confirm('Delete this idea?');">
                         <input type="submit" value="Delete">
                     </form>
                 </td>
@@ -41,6 +110,4 @@
     {% else %}
         <p>No ideas yet.</p>
     {% endif %}
-
-    {# Coming next: post or delete events with flyers #}
 {% endblock %}

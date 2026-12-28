@@ -7,13 +7,15 @@
 # --- Imports: tools this file uses ---
 import hmac       # compares passwords safely (no timing clues for attackers)
 import csv        # reads the questions spreadsheet (lofts_questions.csv)
+import uuid       # makes random, unique names for uploaded flyers
+from datetime import date   # checks that an event date is a real date
 import json       # turns Claude's JSON reply into a Python dictionary
 import os         # reads settings like the API key from the environment
 import sqlite3    # saves and reads ideas in the ideas.db database file
 
 import anthropic                    # the official package for talking to Claude
 from dotenv import load_dotenv      # loads the settings in .env into the environment
-from flask import Flask, redirect, render_template, request, session, url_for
+from flask import Flask, redirect, render_template, request, send_from_directory, session, url_for
 
 # Read the .env file (API key, model name) so os.environ.get() can find them.
 # This keeps the secret key out of the code and off GitHub.
@@ -32,6 +34,23 @@ app.secret_key = os.environ.get('SECRET_KEY')
 # can't trick a logged-in admin's browser into deleting things
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 
+# --- Flyer uploads ---
+# Flyers are saved in this folder (kept off GitHub by .gitignore)
+UPLOAD_FOLDER = 'uploads'
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)   # create the folder if it's missing
+
+# Refuse any upload bigger than 5 MB (Flask checks this before saving)
+app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024
+
+# Allowed flyer types, and the bytes a real file of that type starts with.
+# Checking the start of the file stops a renamed file (like virus.exe -> flyer.png).
+ALLOWED_FLYERS = {
+    'png': b'\x89PNG',
+    'jpg': b'\xff\xd8\xff',
+    'jpeg': b'\xff\xd8\xff',
+    'pdf': b'%PDF',
+}
+
 # --- Database setup ---
 # Creates the "ideas" table the first time the app runs.
 # "IF NOT EXISTS" means it does nothing if the table is already there.
@@ -43,6 +62,19 @@ def init_db():
     conn.execute('''CREATE TABLE IF NOT EXISTS ideas (
                  id INTEGER PRIMARY KEY AUTOINCREMENT,
                  text TEXT NOT NULL,
+                 created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                 )
+        ''')
+# Each event: title, date (YYYY-MM-DD), optional time, place and description,
+# and the saved flyer's file name (empty if there's no flyer)
+    conn.execute('''CREATE TABLE IF NOT EXISTS events (
+                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                 title TEXT NOT NULL,
+                 event_date TEXT NOT NULL,
+                 event_time TEXT,
+                 location TEXT,
+                 description TEXT,
+                 flyer TEXT,
                  created_at TEXT DEFAULT CURRENT_TIMESTAMP
                  )
         ''')
@@ -247,25 +279,52 @@ def check_alert(question):
 # Home page: http://127.0.0.1:5001/
 @app.route('/')
 def home():
-    # Show the home page template (templates/index.html)
-    return render_template('index.html')
+    conn = sqlite3.connect('ideas.db')
+    conn.row_factory = sqlite3.Row
+    # Next 3 events from today on. Dates are stored like 2027-01-10, so >= works.
+    upcoming = conn.execute(
+        'SELECT * FROM events WHERE event_date >= ? ORDER BY event_date, event_time LIMIT 3',
+        (date.today().isoformat(),),
+    ).fetchall()
+    conn.close()
+    return render_template('index.html', events=upcoming)
 
+# Events page: every upcoming event (today and later), soonest first
+@app.route('/events')
+def events():
+    conn = sqlite3.connect('ideas.db')
+    conn.row_factory = sqlite3.Row
+    # Same as home(), but no LIMIT, so all upcoming events show
+    upcoming = conn.execute(
+        'SELECT * FROM events WHERE event_date >= ? ORDER BY event_date, event_time',
+        (date.today().isoformat(),),
+    ).fetchall()
+    conn.close()
+    return render_template('events.html', events=upcoming)
 
 # Ideas page: shows the form (GET) and saves a submitted idea (POST)
 @app.route('/ideas', methods=['GET', 'POST'])
 def ideas():
+    error = None   # message shown if the idea is empty
     if request.method == 'POST':
-        # Get the text from the box named "idea" and trim extra spaces
-        idea = request.form['idea'].strip()
-        conn = sqlite3.connect('ideas.db')
-        # The ? is filled in safely with the idea, so nobody can sneak SQL in
-        conn.execute('INSERT INTO ideas (text) VALUES (?)', (idea,))
-        conn.commit()
-        conn.close()
-        # Show the Ideas page again, with a thank-you message (sent=True)
-        return render_template('ideas.html', sent=True)
-    # GET: just show the form
-    return render_template('ideas.html')
+        # Get the text from the box named "idea", trim extra spaces, and cap the length
+        idea = request.form.get('idea', '').strip()[:1000]
+        if not idea:
+            # Only spaces (or nothing): don't save, ask them to write something
+            error = 'Please write your idea first.'
+        else:
+            conn = sqlite3.connect('ideas.db')
+            # The ? is filled in safely with the idea, so nobody can sneak SQL in
+            conn.execute('INSERT INTO ideas (text) VALUES (?)', (idea,))
+            conn.commit()
+            conn.close()
+            # Redirect instead of showing the page directly, so refreshing
+            # can't send the idea twice. ?sent=1 tells the page to say thanks.
+            return redirect(url_for('ideas', sent=1))
+    # GET (or an empty idea): show the form.
+    # sent is True only when the address ends in ?sent=1
+    sent = request.args.get('sent') == '1'
+    return render_template('ideas.html', sent=sent, error=error)
 
 
 # Ask page: shows the form (GET) and answers a question (POST)
@@ -314,22 +373,48 @@ def admin_login():
             error = 'Wrong password.'
     return render_template('admin_login.html', error=error)
 
+# Checks an uploaded flyer and saves it with a random name.
+# Returns the saved file name, or None if the file isn't allowed.
+def save_flyer(file):
+    # Get the extension: "Movie Night.PNG" -> "png"
+    if '.' not in file.filename:
+        return None
+    ext = file.filename.rsplit('.', 1)[1].lower()
+    if ext not in ALLOWED_FLYERS:
+        return None
+    # Read the first 8 bytes to check it's really that type, then rewind
+    start = file.read(8)
+    file.seek(0)
+    if not start.startswith(ALLOWED_FLYERS[ext]):
+        return None
+    # Random name, so files never overwrite each other and odd names can't cause trouble
+    name = uuid.uuid4().hex + '.' + ('jpg' if ext == 'jpeg' else ext)
+    file.save(os.path.join(UPLOAD_FOLDER, name))
+    return name
 
-# Admin page: only for logged-in staff. Shows all ideas, newest first.
-@app.route('/admin')
-def admin():
-    if not is_admin():
-        # Not logged in: send them to the login page
-        return redirect(url_for('admin_login'))
+
+# Builds the admin page with all ideas and events, plus an optional error message
+def render_admin(error=None):
     conn = sqlite3.connect('ideas.db')
     # Lets the template use idea['text'] instead of idea[1]
     conn.row_factory = sqlite3.Row
     ideas_list = conn.execute(
         'SELECT id, text, created_at FROM ideas ORDER BY created_at DESC, id DESC'
     ).fetchall()
+    events_list = conn.execute(
+        'SELECT * FROM events ORDER BY event_date, event_time'
+    ).fetchall()
     conn.close()
-    return render_template('admin.html', ideas=ideas_list)
+    return render_template('admin.html', ideas=ideas_list, events=events_list, error=error)
 
+# Admin page: only for logged-in staff. Shows all ideas, newest first.
+# Admin page: only for logged-in staff
+@app.route('/admin')
+def admin():
+    if not is_admin():
+        # Not logged in: send them to the login page
+        return redirect(url_for('admin_login'))
+    return render_admin()
 
 # Delete one idea. POST only, and only for logged-in staff.
 # <int:idea_id> means the address must contain a number, e.g. /admin/ideas/5/delete
@@ -345,6 +430,81 @@ def delete_idea(idea_id):
     # Go back to the admin page, which now shows the updated list
     return redirect(url_for('admin'))
 
+# Post a new event (staff only). The form sends text fields and an optional flyer.
+@app.route('/admin/events', methods=['POST'])
+def add_event():
+    if not is_admin():
+        return redirect(url_for('admin_login'))
+    # [:100] and [:1000] cap the length of each field
+    title = request.form.get('title', '').strip()[:100]
+    event_date = request.form.get('event_date', '').strip()
+    event_time = request.form.get('event_time', '').strip()
+    location = request.form.get('location', '').strip()[:100]
+    description = request.form.get('description', '').strip()[:1000]
+
+    if not title or not event_date:
+        return render_admin('Title and date are required.')
+    # date.fromisoformat fails if the date isn't real (like 2026-02-31)
+    try:
+        date.fromisoformat(event_date)
+    except ValueError:
+        return render_admin('That date is not valid.')
+
+    # The flyer is optional. If one was chosen, check and save it.
+    flyer = None
+    file = request.files.get('flyer')
+    if file and file.filename:
+        flyer = save_flyer(file)
+        if flyer is None:
+            return render_admin('Flyer must be a PNG, JPG or PDF file.')
+
+    conn = sqlite3.connect('ideas.db')
+    # The ? marks are filled in safely, in order
+    conn.execute(
+        'INSERT INTO events (title, event_date, event_time, location, description, flyer) '
+        'VALUES (?, ?, ?, ?, ?, ?)',
+        (title, event_date, event_time, location, description, flyer),
+    )
+    conn.commit()
+    conn.close()
+    return redirect(url_for('admin'))
+
+
+# Delete an event and its flyer file (staff only)
+@app.route('/admin/events/<int:event_id>/delete', methods=['POST'])
+def delete_event(event_id):
+    if not is_admin():
+        return redirect(url_for('admin_login'))
+    conn = sqlite3.connect('ideas.db')
+    # Find the flyer's file name first, so we can delete the file too
+    row = conn.execute('SELECT flyer FROM events WHERE id = ?', (event_id,)).fetchone()
+    conn.execute('DELETE FROM events WHERE id = ?', (event_id,))
+    conn.commit()
+    conn.close()
+    # row[0] is the flyer name (or None); remove the file if it's there
+    if row and row[0]:
+        path = os.path.join(UPLOAD_FOLDER, row[0])
+        # try/except: if Windows has the file locked, skip it instead of crashing
+        try:
+            if os.path.exists(path):
+                os.remove(path)
+        except OSError:
+            print('Could not delete flyer file:', path)
+
+
+# Shows a flyer file (anyone can view flyers).
+# send_from_directory only serves files inside the uploads folder.
+@app.route('/uploads/<filename>')
+def flyer_file(filename):
+    return send_from_directory(UPLOAD_FOLDER, filename)
+
+
+# Runs when an upload is over the 5 MB limit
+@app.errorhandler(413)
+def too_big(e):
+    if is_admin():
+        return render_admin('Flyer is too big. The limit is 5 MB.'), 413
+    return 'That upload is too big.', 413
 
 # Log out: forget the login, then go back to the home page.
 # POST only, so a link on another site can't log you out.
