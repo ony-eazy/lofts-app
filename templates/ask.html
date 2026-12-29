@@ -6,56 +6,67 @@
 
 {# Everything below goes into the {% block content %} spot in base.html #}
 {% block content %}
-    <h1>Ask a question</h1>
-    <p>Ask about guests, keys, mail, laundry, parking and more.</p>
+    <h1>Chat with <span class="buddy-name">RA Buddy</span></h1>
 
-    {# The form sends the question to the /ask route with POST #}
-    <form action="/ask" method="post">
-        {# for="question" links the label to the box with id="question" #}
-        <label for="question">Your question:</label><br>
-        {# name="question" is what app.py reads with request.form.get('question').
-           maxlength stops very long questions; required blocks empty ones.
-           {{ question }} puts the resident's question back in the box after they ask. #}
-        <textarea id="question" name="question" rows="3" cols="50" maxlength="500" required>{{ question }}</textarea><br>
-        <input type="submit" value="Ask">
+    {# The conversation. chat.js adds new bubbles here.
+       aria-live makes screen readers read new messages aloud. #}
+    <div id="chat-log" aria-live="polite">
+        {# The greeting: part of the page, so it's free and shows instantly.
+           Every class="buddy-name" spot shows the resident's chosen name. #}
+        <div class="msg buddy">
+            <div class="who buddy-name">RA Buddy</div>
+            <p>Hey! 👋 I'm <span class="buddy-name">RA Buddy</span>, a chat assistant made by one of your RAs.
+               Ask me anything about living at the Lofts: guests, packages, laundry, parking, you name it. What's up?</p>
+            <small><a href="#" id="rename">Rename me</a> · <a href="#" id="reset-name">Reset name</a></small>
+        </div>
+    </div>
+
+    {# The message box. chat.js sends it without reloading the page. #}
+    <form id="chat-form">
+        {# Hidden on screen, but screen readers still read it #}
+        <label for="question" class="visually-hidden">Your message</label>
+        {# .composer puts the box and the Send button together, like a DM box #}
+        <div class="composer">
+            <textarea id="question" name="question" rows="1" maxlength="500" required
+                      placeholder="Type a message..."></textarea>
+            {# The arrow is how the button looks; aria-label tells screen readers it means "Send" #}
+            <button type="submit" aria-label="Send">➤</button>
+        </div>
     </form>
 
-    {# Only show a result after someone has asked (searched is set in app.py) #}
-    {% if searched %}
-            {# Safety boxes come first, above the answer. alert is set by check_alert() in app.py. #}
-        {% if alert == 'emergency' %}
-            {# Rule: send emergencies to GSU Police. Don't give firefighting or medical steps. #}
-            <div role="alert" style="border: 3px solid #c00; padding: 10px; margin: 10px 0;">
-                <strong>If this is an emergency, call GSU Police now:
-                <a href="tel:4044133333">(404) 413-3333</a></strong>
-                <p>If you're thinking about hurting yourself, you can also call the GSU Counseling Center
-                   any time at <a href="tel:4044131640">(404) 413-1640</a>.</p>
-            </div>
-        {% elif alert == 'roommate' %}
-            {# Rule: roommate conflicts go to a person. The app doesn't try to solve them. #}
-            <div style="border: 2px solid #036; padding: 10px; margin: 10px 0;">
-                <strong>Having trouble with a roommate?</strong> Talk to your RA, or the RLC or AHD
-                can help. RA on duty: <a href="tel:4048492707">(404) 849-2707</a>.
-            </div>
-        {% endif %}
-        {% if answer %}
-            {# An answer was found: show it #}
-            <h2>Answer</h2>
-            <p>{{ answer['answer'] }}</p>
+    {# Shown only if JavaScript is turned off #}
+    <noscript><p>The chat needs JavaScript. Please turn it on, or call the RA on duty at (404) 849-2707.</p></noscript>
 
-            {# List the CSV questions the answer came from, so residents can check it #}
-            <p><small>Based on:</small></p>
-            <ul>
-                {% for source in answer['sources'] %}
-                <li><small>{{ source['question'] }} ({{ source['source'] }})</small></li>
-                {% endfor %}
-            </ul>
-        {% else %}
-            {# No answer: never guess, send them to a person.
-               tel: links let residents tap to call on a phone. #}
-            <h2>We don't have an answer for that yet</h2>
-            <p>Please contact the RA on duty at <a href="tel:4048492707">(404) 849-2707</a>
-               or the front desk at <a href="tel:4044132160">(404) 413-2160</a>.</p>
-        {% endif %}
-    {% endif %}
+    {# ---------- Hidden bubble templates: chat.js copies these into the chat ---------- #}
+
+    {# Emergency. Rule: send them to GSU Police; no firefighting or medical steps. #}
+    <template id="emergency-alert">
+        <div class="msg buddy" role="alert" style="border: 3px solid #c00; padding: 10px; margin: 10px 0;">
+            <strong>If this is an emergency, call GSU Police now:
+            <a href="tel:4044133333">(404) 413-3333</a></strong>
+            <p>If you're thinking about hurting yourself, you can also call the GSU Counseling Center
+               any time at <a href="tel:4044131640">(404) 413-1640</a>.</p>
+        </div>
+    </template>
+
+    {# Roommate. Rule: roommate conflicts go to a person. #}
+    <template id="roommate-alert">
+        <div class="msg buddy" style="border: 2px solid #036; padding: 10px; margin: 10px 0;">
+            <strong>Having trouble with a roommate?</strong> Talk to your RA, or the RLC or AHD
+            can help. RA on duty: <a href="tel:4048492707">(404) 849-2707</a>.
+        </div>
+    </template>
+
+    {# No answer. Rule: never guess; send them to a person. #}
+    <template id="no-answer">
+        <div class="msg buddy">
+            <div class="who buddy-name">RA Buddy</div>
+            <p>Hmm, I don't have an answer for that one yet. Your best bet is the RA on duty at
+               <a href="tel:4048492707">(404) 849-2707</a> or the front desk at
+               <a href="tel:4044132160">(404) 413-2160</a>. They'll sort you out!</p>
+        </div>
+    </template>
+
+    {# The chat's JavaScript, in static/chat.js #}
+    <script src="{{ url_for('static', filename='chat.js') }}"></script>
 {% endblock %}

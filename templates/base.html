@@ -6,6 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     {# Each page fills in its own tab title. "Lofts" is used if a page doesn't. #}
     <title>{% block title %}Lofts{% endblock %} | Lofts Resident App</title>
+        {# The app's styles (static/style.css), shared by every page #}
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
     {# ---------- Header: shows on every page ---------- #}
