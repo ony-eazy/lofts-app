@@ -13,7 +13,7 @@
     {% endif %}
         {# error is set in app.py when the idea was only spaces #}
     {% if error %}
-        <p style="color: #c00;"><strong>{{ error }}</strong></p>
+        <p class="error">{{ error }}</p>
     {% endif %}
     {# Rule: the app doesn't store private info, so residents are told not to include any #}
     <p>Please don't include your name, room number or other personal information.</p>

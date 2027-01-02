@@ -4,18 +4,21 @@
 {% block title %}Admin login{% endblock %}
 
 {% block content %}
-    <h1>Staff login</h1>
+    {# The card: a narrow, centered white box (styled in style.css) #}
+    <div class="card login-card">
+        <h1>Staff login</h1>
 
-    {# error is set in app.py when the password is wrong or not set up #}
-    {% if error %}
-        <p style="color: #c00;"><strong>{{ error }}</strong></p>
-    {% endif %}
+        {# error is set in app.py when the password is wrong or not set up #}
+        {% if error %}
+            <p class="error">{{ error }}</p>
+        {% endif %}
 
-    {# The form sends the password to /admin/login with POST, so it never shows in the address bar #}
-    <form action="{{ url_for('admin_login') }}" method="post">
-        <label for="password">Password:</label><br>
-        {# type="password" hides the characters as they're typed #}
-        <input type="password" id="password" name="password" required><br>
-        <input type="submit" value="Log in">
-    </form>
+        {# The form sends the password to /admin/login with POST, so it never shows in the address bar #}
+        <form action="{{ url_for('admin_login') }}" method="post">
+            <label for="password">Password</label>
+            {# type="password" hides the characters as they're typed #}
+            <input type="password" id="password" name="password" required>
+            <input type="submit" value="Log in">
+        </form>
+    </div>
 {% endblock %}

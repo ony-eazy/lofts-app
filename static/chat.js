@@ -22,25 +22,26 @@ function showName() {
   });
 }
 
-// "Rename me": ask for a new name (up to 20 characters)
-document.getElementById('rename').addEventListener('click', function (event) {
-  event.preventDefault();   // stop the link from jumping the page
-  const typed = prompt('What would you like to call me? (up to 20 characters)', getName());
-  if (typed === null) return;   // they pressed Cancel
-  const name = typed.trim().slice(0, 20);
-  if (name) {
-    localStorage.setItem('buddyName', name);
-  } else {
-    localStorage.removeItem('buddyName');   // empty name = back to RA Buddy
+// "Rename me" and "Reset name" live inside the greeting, which is added later,
+// so we listen on the whole chat log and check which link was clicked
+log.addEventListener('click', function (event) {
+  if (event.target.id === 'rename') {
+    event.preventDefault();   // stop the link from jumping the page
+    const typed = prompt('What would you like to call me? (up to 20 characters)', getName());
+    if (typed === null) return;   // they pressed Cancel
+    const name = typed.trim().slice(0, 20);
+    if (name) {
+      localStorage.setItem('buddyName', name);
+    } else {
+      localStorage.removeItem('buddyName');   // empty name = back to RA Buddy
+    }
+    showName();
   }
-  showName();
-});
-
-// "Reset name": back to RA Buddy
-document.getElementById('reset-name').addEventListener('click', function (event) {
-  event.preventDefault();
-  localStorage.removeItem('buddyName');
-  showName();
+  if (event.target.id === 'reset-name') {
+    event.preventDefault();
+    localStorage.removeItem('buddyName');
+    showName();
+  }
 });
 
 // --- Adding bubbles ---
@@ -113,18 +114,72 @@ function typeOut(element, text) {
   });
 }
 
+// Turns web addresses, emails and phone numbers in plain text into clickable links.
+// Links are built piece by piece (never innerHTML), and only https:, mailto: and
+// tel: links can be made, so nothing harmful can sneak in.
+function linkify(element, text) {
+  // One pattern with 4 choices, tried in this order:
+  //   1. https:// or http:// addresses
+  //   2. email addresses (before 3, so housing@gsu.edu isn't read as a web address)
+  //   3. addresses without https://, like pantry.gsu.edu
+  //   4. phone numbers like (404) 413-3333 or 404-413-3333
+  const pattern = /(https?:\/\/[^\s]+)|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)|((?:[a-z0-9-]+\.)+(?:edu|com|org|us|gov)(?:\/[^\s]*)?)|(\(?\d{3}\)?[ -]\d{3}-\d{4})/gi;
+
+  element.textContent = '';   // start empty, then add pieces
+  let last = 0;               // where the previous match ended
+
+  for (const match of text.matchAll(pattern)) {
+    // Plain text between the last link and this one
+    element.append(text.slice(last, match.index));
+
+    let found = match[0];
+    let trailing = '';
+    // Web addresses: leave ending punctuation (like "." or ")") out of the link
+    if (match[1] || match[3]) {
+      const end = found.match(/[.,!?;:)]+$/);
+      if (end) {
+        trailing = end[0];
+        found = found.slice(0, -trailing.length);
+      }
+    }
+
+    const link = document.createElement('a');
+    link.textContent = found;
+    if (match[1] || match[3]) {
+      // Add https:// to addresses that don't have it
+      link.href = match[1] ? found : 'https://' + found;
+      link.target = '_blank';    // open in a new tab
+      link.rel = 'noopener';     // safety habit for new-tab links
+    } else if (match[2]) {
+      link.href = 'mailto:' + found;                   // opens their email app
+    } else {
+      link.href = 'tel:' + found.replace(/\D/g, '');   // keep only the digits
+    }
+
+    element.append(link, trailing);
+    last = match.index + match[0].length;
+  }
+  element.append(text.slice(last));   // plain text after the last link
+}
 
 // --- Sending a message ---
 form.addEventListener('submit', async function (event) {
   event.preventDefault();   // stay on this page (no reload)
   const question = box.value.trim();
   if (!question) return;    // ignore empty messages
-
+  const faq = document.getElementById('faq');
+  if (faq) faq.hidden = true;   // hide the FAQ buttons after the first message
   addBubble('you', question);
   box.value = '';
   box.style.height = 'auto';   // shrink the box back to one line
   sendButton.disabled = true;               // no double-sends while waiting
-  const typing = addBubble('buddy', 'typing…');
+  // Three bouncing dots while waiting (styled in style.css).
+  // "typing" is hidden on screen but read out by screen readers.
+  const typing = addBubble('buddy', '');
+  typing.classList.add('typing');
+  typing.querySelector('p').innerHTML =
+    '<span class="visually-hidden">typing</span>' +
+    '<span class="dot"></span><span class="dot"></span><span class="dot"></span>';
 
   try {
     // Send the question to app.py's /api/ask route as JSON
@@ -146,6 +201,8 @@ form.addEventListener('submit', async function (event) {
       // aria-busy tells screen readers to wait and read the full answer once it's typed
       log.setAttribute('aria-busy', 'true');
       await typeOut(bubble.querySelector('p'), data.answer);
+      // Typing done: turn addresses, emails and phone numbers into links
+      linkify(bubble.querySelector('p'), data.answer);
       log.setAttribute('aria-busy', 'false');
       // "Based on" appears after the typing finishes
       if (data.sources && data.sources.length) addSources(bubble, data.sources);
@@ -174,6 +231,51 @@ box.addEventListener('keydown', function (event) {
 box.addEventListener('input', function () {
   box.style.height = 'auto';                                  // reset first
   box.style.height = Math.min(box.scrollHeight, 120) + 'px';  // then fit the text
+});
+
+// --- Start chat: type the greeting, then show the message box ---
+document.getElementById('start-chat').addEventListener('click', async function () {
+  this.hidden = true;   // hide the Start chat button
+
+  // Copy the greeting from ask.html into the chat, with the chosen name filled in
+  const greeting = document.getElementById('greeting').content.firstElementChild.cloneNode(true);
+  log.append(greeting);
+  showName();
+
+  log.setAttribute('aria-busy', 'true');   // screen readers wait for the full greeting
+  // Step 1: save every paragraph's finished version (with the link) and plain words,
+  // then empty them ALL, so later paragraphs don't show while earlier ones type
+  const paragraphs = Array.from(greeting.querySelectorAll('p')).map(function (paragraph) {
+    const saved = {
+      element: paragraph,
+      finished: paragraph.innerHTML,
+      words: paragraph.textContent.replace(/\s+/g, ' ').trim(),   // tidy the spacing
+    };
+    paragraph.textContent = '';
+    return saved;
+  });
+
+  // Step 2: type them one at a time, putting each finished version back when it's done
+  for (const p of paragraphs) {
+    await typeOut(p.element, p.words);
+    p.element.innerHTML = p.finished;
+  }
+  log.setAttribute('aria-busy', 'false');
+
+  // Greeting done: show the Rename links and the message box
+  greeting.querySelector('.rename-links').hidden = false;
+  form.hidden = false;
+  const faq = document.getElementById('faq');
+  if (faq) faq.hidden = false;   // show the FAQ buttons, if there are any
+  box.focus();
+});
+
+// FAQ buttons: put the question in the box and send it
+document.querySelectorAll('.faq-btn').forEach(function (button) {
+  button.addEventListener('click', function () {
+    box.value = button.textContent.trim();
+    form.requestSubmit();
+  });
 });
 
 // Show the saved name as soon as the page loads

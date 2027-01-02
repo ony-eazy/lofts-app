@@ -1,7 +1,7 @@
-# Lofts Resident App
+# Lofties Loop
 
 ## What this is
-A web app for residents of University Lofts at Georgia State University. It answers housing questions in residents' own words, shows events that staff post, and collects residents' ideas. Built by Daniel Onyia, an RA at the Lofts.
+Lofties Loop (named December 30, 2026; formerly "Lofts Resident App") is a web app for residents of University Lofts at Georgia State University. It answers housing questions in residents' own words, shows events that staff post, and collects residents' ideas. Built by Daniel Onyia, an RA at the Lofts.
 
 Goal: a working demo by January 4, 2027. Later goal: GSU officially adopts it. It isn't an official GSU app yet, so don't describe it as one.
 

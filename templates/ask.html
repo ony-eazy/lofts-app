@@ -11,18 +11,26 @@
     {# The conversation. chat.js adds new bubbles here.
        aria-live makes screen readers read new messages aloud. #}
     <div id="chat-log" aria-live="polite">
-        {# The greeting: part of the page, so it's free and shows instantly.
-           Every class="buddy-name" spot shows the resident's chosen name. #}
-        <div class="msg buddy">
-            <div class="who buddy-name">RA Buddy</div>
-            <p>Hey! 👋 I'm <span class="buddy-name">RA Buddy</span>, a chat assistant made by one of your RAs.
-               Ask me anything about living at the Lofts: guests, packages, laundry, parking, you name it. What's up?</p>
-            <small><a href="#" id="rename">Rename me</a> · <a href="#" id="reset-name">Reset name</a></small>
-        </div>
+        {# Nothing here until they click Start chat; chat.js then types the greeting in #}
     </div>
 
+    {# The first thing they see. chat.js hides it once clicked. #}
+    <button type="button" id="start-chat">Start chat</button>
+
+        {# FAQ buttons: shown after the greeting, hidden once they send a message.
+       faq_label is "Try asking:" or "Most asked:" (from get_faq() in app.py). #}
+    {% if faq_questions %}
+    <div id="faq" hidden>
+        <p><small>{{ faq_label }}</small></p>
+        {% for q in faq_questions %}
+            <button type="button" class="faq-btn">{{ q }}</button>
+        {% endfor %}
+    </div>
+    {% endif %}
+
     {# The message box. chat.js sends it without reloading the page. #}
-    <form id="chat-form">
+    {# hidden: chat.js shows the message box after the greeting finishes #}
+    <form id="chat-form" hidden>
         {# Hidden on screen, but screen readers still read it #}
         <label for="question" class="visually-hidden">Your message</label>
         {# .composer puts the box and the Send button together, like a DM box #}
@@ -34,14 +42,32 @@
         </div>
     </form>
 
+    {# Rule: be upfront about what's saved #}
+    <p><small>Questions I can't answer are saved without names so RAs can add answers. Please don't include personal info.</small></p>
+
     {# Shown only if JavaScript is turned off #}
     <noscript><p>The chat needs JavaScript. Please turn it on, or call the RA on duty at (404) 849-2707.</p></noscript>
 
     {# ---------- Hidden bubble templates: chat.js copies these into the chat ---------- #}
 
+    {# The greeting. chat.js types it out after Start chat is clicked.
+       It's part of the page, so it's free (no Claude call). #}
+    <template id="greeting">
+        <div class="msg buddy">
+            <div class="who buddy-name">RA Buddy</div>
+            <p>Hey! 👋 I'm <span class="buddy-name">RA Buddy</span>, a chat assistant made by one of your RAs.
+               Ask me anything about living at the Lofts: guests, packages, laundry, parking, you name it.</p>
+            <p>Most of my answers come from GSU's
+               <a href="https://myhousing.gsu.edu/community-living-guide/" target="_blank" rel="noopener">Community Living Guide</a>,
+               Lofts RAs and GSU websites. What's up?</p>
+            {# hidden until the greeting finishes typing #}
+            <small class="rename-links" hidden><a href="#" id="rename">Rename me</a> · <a href="#" id="reset-name">Reset name</a></small>
+        </div>
+    </template>
+
     {# Emergency. Rule: send them to GSU Police; no firefighting or medical steps. #}
     <template id="emergency-alert">
-        <div class="msg buddy" role="alert" style="border: 3px solid #c00; padding: 10px; margin: 10px 0;">
+        <div class="msg buddy alert alert-emergency" role="alert">
             <strong>If this is an emergency, call GSU Police now:
             <a href="tel:4044133333">(404) 413-3333</a></strong>
             <p>If you're thinking about hurting yourself, you can also call the GSU Counseling Center
@@ -51,7 +77,7 @@
 
     {# Roommate. Rule: roommate conflicts go to a person. #}
     <template id="roommate-alert">
-        <div class="msg buddy" style="border: 2px solid #036; padding: 10px; margin: 10px 0;">
+        <div class="msg buddy alert alert-roommate">
             <strong>Having trouble with a roommate?</strong> Talk to your RA, or the RLC or AHD
             can help. RA on duty: <a href="tel:4048492707">(404) 849-2707</a>.
         </div>

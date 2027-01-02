@@ -78,6 +78,21 @@ def init_db():
                  created_at TEXT DEFAULT CURRENT_TIMESTAMP
                  )
         ''')
+        # Questions RA Buddy couldn't answer, so staff can add answers.
+    # Only the question and date: no names or other resident info.
+    conn.execute('''CREATE TABLE IF NOT EXISTS unanswered (
+                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                 text TEXT NOT NULL,
+                 created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                 )
+        ''')
+    # How many times each CSV row was used in an answer (for "Most asked").
+    # Only the row number and a count: no resident text is stored.
+    conn.execute('''CREATE TABLE IF NOT EXISTS answer_counts (
+                 row_id INTEGER PRIMARY KEY,
+                 count INTEGER NOT NULL DEFAULT 0
+                 )
+        ''')
     conn.commit()   # save the change
     conn.close()    # close the connection
 
@@ -348,7 +363,61 @@ def ask():
             answer = get_answer(question)
             searched = True
     # Send the values to ask.html to display
-    return render_template('ask.html', question=question, answer=answer,searched=searched, alert=alert)
+    faq_label, faq_questions = get_faq()
+    return render_template('ask.html', question=question, answer=answer, searched=searched,
+                           alert=alert, faq_label=faq_label, faq_questions=faq_questions)
+
+# --- FAQ buttons on the Ask page ---
+# Example questions shown until there's real data ("Try asking").
+# These are CSV row numbers: lockout, package, guests, maintenance, quiet hours.
+STARTER_FAQ = [3, 5, 11, 6, 8]
+# After this many answers in total, show the real top 5 instead ("Most asked")
+FAQ_SWITCH_AT = 20
+
+
+# Adds 1 to the count for each CSV row an answer used
+def count_answer(sources):
+    conn = sqlite3.connect('ideas.db')
+    for source in sources:
+        # If the row already has a count, add 1; if not, start it at 1
+        conn.execute(
+            'INSERT INTO answer_counts (row_id, count) VALUES (?, 1) '
+            'ON CONFLICT(row_id) DO UPDATE SET count = count + 1',
+            (int(source['id']),),
+        )
+    conn.commit()
+    conn.close()
+
+
+# Returns (label, list of question texts) for the FAQ buttons
+def get_faq():
+    # Reviewed CSV rows by number, so we only ever show real, reviewed questions
+    questions = {int(q['id']): q['question'] for q in load_questions()}
+    conn = sqlite3.connect('ideas.db')
+    # SUM adds up every count; "or 0" handles an empty table
+    total = conn.execute('SELECT SUM(count) FROM answer_counts').fetchone()[0] or 0
+    top = conn.execute(
+        'SELECT row_id FROM answer_counts ORDER BY count DESC LIMIT 5'
+    ).fetchall()
+    conn.close()
+
+    if total >= FAQ_SWITCH_AT:
+        label = 'Most asked:'
+        ids = [row[0] for row in top]
+    else:
+        label = 'Try asking:'
+        ids = STARTER_FAQ
+    return label, [questions[i] for i in ids if i in questions]
+
+# Saves a question RA Buddy couldn't answer (text and date only)
+def log_unanswered(question):
+    # Skip messages with no real words, like "hi" or "ok"
+    if not get_words(question):
+        return
+    conn = sqlite3.connect('ideas.db')
+    conn.execute('INSERT INTO unanswered (text) VALUES (?)', (question,))
+    conn.commit()
+    conn.close()
 
 # Chat route: chat.js sends {"question": "..."} here and gets JSON back.
 # Same steps as ask(): safety check first, then the answer.
@@ -366,6 +435,13 @@ def api_ask():
 
     alert = check_alert(question)   # 'emergency', 'roommate' or None
     answer = get_answer(question)   # Claude first, keyword search as backup
+    # No answer: save the question for staff, unless it was an emergency
+    # or roommate question (those can be personal, so they're never saved)
+    if not answer and alert is None:
+        log_unanswered(question)
+    # Answered: count which CSV rows were used (small talk has none, so it isn't counted)
+    if answer:
+        count_answer(answer['sources'])
     # Only send what the chat shows: each source's question and where it came from
     sources = []
     if answer:
@@ -433,8 +509,14 @@ def render_admin(error=None):
     events_list = conn.execute(
         'SELECT * FROM events ORDER BY event_date, event_time'
     ).fetchall()
+    # Privacy: delete unanswered questions older than 30 days
+    conn.execute("DELETE FROM unanswered WHERE created_at < datetime('now', '-30 days')")
+    conn.commit()
+    unanswered_list = conn.execute(
+        'SELECT id, text, created_at FROM unanswered ORDER BY created_at DESC, id DESC'
+    ).fetchall()
     conn.close()
-    return render_template('admin.html', ideas=ideas_list, events=events_list, error=error)
+    return render_template('admin.html', ideas=ideas_list, events=events_list,unanswered=unanswered_list, error=error)
 
 # Admin page: only for logged-in staff. Shows all ideas, newest first.
 # Admin page: only for logged-in staff
@@ -457,6 +539,17 @@ def delete_idea(idea_id):
     conn.commit()
     conn.close()
     # Go back to the admin page, which now shows the updated list
+    return redirect(url_for('admin'))
+
+# Delete one unanswered question (staff only), e.g. after adding its answer to the CSV
+@app.route('/admin/unanswered/<int:item_id>/delete', methods=['POST'])
+def delete_unanswered(item_id):
+    if not is_admin():
+        return redirect(url_for('admin_login'))
+    conn = sqlite3.connect('ideas.db')
+    conn.execute('DELETE FROM unanswered WHERE id = ?', (item_id,))
+    conn.commit()
+    conn.close()
     return redirect(url_for('admin'))
 
 # Post a new event (staff only). The form sends text fields and an optional flyer.

@@ -11,16 +11,22 @@
 </head>
 <body>
     {# ---------- Header: shows on every page ---------- #}
-    <header>
-        <strong>Lofts Resident App</strong>
-        <nav>
-            {# url_for('home') builds the link from the Python function name (def home) #}
-            <a href="{{ url_for('home') }}">Home</a> |
-            <a href="{{ url_for('ask') }}">Ask</a> |
-            <a href="{{ url_for('events') }}">Events</a> |
-            <a href="{{ url_for('ideas') }}">Ideas</a>
-        </nav>
-        <hr>
+    <header class="site-header">
+        {# The inner div keeps the content centered at the same width as the page #}
+        <div class="site-header-inner">
+            {# The app name: plain text, not a link (Home is in the menu) #}
+            <span class="site-name">LOFTIES LOOP</span>
+            <nav class="site-nav">
+                {# url_for builds each link from its Python function name.
+                   request.endpoint is the current page's function name, so the
+                   current page's link gets aria-current="page" (highlighted, and
+                   screen readers say "current page"). #}
+                <a href="{{ url_for('home') }}" {% if request.endpoint == 'home' %}aria-current="page"{% endif %}>Home</a>
+                <a href="{{ url_for('ask') }}" {% if request.endpoint == 'ask' %}aria-current="page"{% endif %}>Ask</a>
+                <a href="{{ url_for('events') }}" {% if request.endpoint == 'events' %}aria-current="page"{% endif %}>Events</a>
+                <a href="{{ url_for('ideas') }}" {% if request.endpoint == 'ideas' %}aria-current="page"{% endif %}>Ideas</a>
+            </nav>
+        </div>
     </header>
 
     {# ---------- Main content: each page puts its own content here ---------- #}
@@ -29,18 +35,19 @@
     </main>
 
     {# ---------- Footer: shows on every page ---------- #}
-    <footer>
-        <hr>
-        {# tel: links let residents tap to call on a phone #}
-        <p>
-            Emergency: GSU Police <a href="tel:4044133333">(404) 413-3333</a><br>
-            RA on duty: <a href="tel:4048492707">(404) 849-2707</a><br>
-            Front desk: <a href="tel:4044132160">(404) 413-2160</a>
-        </p>
-                {# Small link for staff; the admin page still needs the password #}
-        <p><small><a href="{{ url_for('admin') }}">Staff login</a></small></p>
-        {# Rule: the app is not an official GSU app yet, so say so #}
-        <p><small>Built by a Lofts RA. Not an official Georgia State University app.</small></p>
+    <footer class="site-footer">
+        <div class="site-footer-inner">
+            {# tel: links let residents tap to call on a phone #}
+            <p>
+                <strong>Emergency: GSU Police <a href="tel:4044133333">(404) 413-3333</a></strong><br>
+                RA on duty: <a href="tel:4048492707">(404) 849-2707</a><br>
+                Front desk: <a href="tel:4044132160">(404) 413-2160</a>
+            </p>
+            {# Small link for staff; the admin page still needs the password #}
+            <p><small><a href="{{ url_for('admin') }}">Staff login</a></small></p>
+            {# Rule: the app is not an official GSU app yet, so say so #}
+            <p><small>Built by a Lofts RA. Not an official Georgia State University app.</small></p>
+        </div>
     </footer>
 </body>
 </html>

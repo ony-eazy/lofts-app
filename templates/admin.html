@@ -8,18 +8,18 @@
 
     {# Log out uses a small form with POST (see admin_logout in app.py) #}
     <form action="{{ url_for('admin_logout') }}" method="post">
-        <input type="submit" value="Log out">
+        <input type="submit" value="Log out" class="btn-secondary">
     </form>
 
     {# error is set by render_admin() in app.py when something is wrong #}
     {% if error %}
-        <p style="color: #c00;"><strong>{{ error }}</strong></p>
+        <p class="error">{{ error }}</p>
     {% endif %}
 
     {# ---------- Post an event ---------- #}
     <h2>Post an event</h2>
     {# enctype="multipart/form-data" is required for sending files #}
-    <form action="{{ url_for('add_event') }}" method="post" enctype="multipart/form-data">
+    <form action="{{ url_for('add_event') }}" method="post" enctype="multipart/form-data" class="card">
         <label for="title">Title:</label><br>
         <input type="text" id="title" name="title" maxlength="100" required><br>
 
@@ -46,7 +46,7 @@
     {# ---------- Events ---------- #}
     <h2>Events ({{ events|length }})</h2>
     {% if events %}
-        <table border="1" cellpadding="6">
+        <table class="data-table">
             <tr>
                 <th>Date</th>
                 <th>Time</th>
@@ -70,7 +70,7 @@
                 <td>
                     <form action="{{ url_for('delete_event', event_id=event['id']) }}" method="post"
                           onsubmit="return confirm('Delete this event and its flyer?');">
-                        <input type="submit" value="Delete">
+                        <input type="submit" value="Delete" class="btn-delete">
                     </form>
                 </td>
             </tr>
@@ -80,12 +80,42 @@
         <p>No events yet.</p>
     {% endif %}
 
+    {# ---------- Questions RA Buddy couldn't answer ---------- #}
+    {# unanswered comes from render_admin() in app.py. Entries delete themselves after 30 days. #}
+    <h2>Questions RA Buddy couldn't answer ({{ unanswered|length }})</h2>
+    <p><small>Add good ones to the CSV (with an answer), then delete them here. Older than 30 days are removed automatically.</small></p>
+
+    {% if unanswered %}
+        <table class="data-table">
+            <tr>
+                <th>Asked (UTC)</th>
+                <th>Question</th>
+                <th></th>
+            </tr>
+            {% for item in unanswered %}
+            <tr>
+                <td>{{ item['created_at'] }}</td>
+                {# Jinja escapes this, so typed HTML shows as plain text #}
+                <td>{{ item['text'] }}</td>
+                <td>
+                    <form action="{{ url_for('delete_unanswered', item_id=item['id']) }}" method="post"
+                          onsubmit="return confirm('Delete this question?');">
+                        <input type="submit" value="Delete" class="btn-delete">
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+    {% else %}
+        <p>None right now.</p>
+    {% endif %}
+
     {# ---------- Ideas from residents ---------- #}
     {# ideas comes from render_admin() in app.py; |length counts them #}
     <h2>Ideas ({{ ideas|length }})</h2>
 
     {% if ideas %}
-        <table border="1" cellpadding="6">
+        <table class="data-table">
             <tr>
                 <th>Sent (UTC)</th>
                 <th>Idea</th>
@@ -101,7 +131,7 @@
                        confirm() asks "are you sure?" first; Cancel stops the form. #}
                     <form action="{{ url_for('delete_idea', idea_id=idea['id']) }}" method="post"
                           onsubmit="return confirm('Delete this idea?');">
-                        <input type="submit" value="Delete">
+                        <input type="submit" value="Delete" class="btn-delete">
                     </form>
                 </td>
             </tr>
